@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Harmonics Explorer</title>
+<meta name="claude:search" content="An interactive harmonics and overtone synthesizer for phones. Play a fundamental tone, move it up or down two octaves, and raise or lower the first six overtones with vertical sliders shaped like vibrating strings. Shows the combined waveform, note names, frequencies and cents. Also known as an additive synthesis or harmonic series demo.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@500;700;800&display=swap">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#e9ebf6; --well:#d8dcee; --ink:#1d1a4a; --soft:#555380; --btn:#1d1a4a; --btn-ink:#fff;
+  --p0:#3730a3; --p1:#5b2fb5; --p2:#8a2bb0; --p3:#b32595; --p4:#cc2c6b; --p5:#d1492f; --p6:#b86a00;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  color-scheme:dark;
+  --bg:#1a1840; --well:#292658; --ink:#f1f0ff; --soft:#b3b0dc; --btn:#f1f0ff; --btn-ink:#1a1840;
+  --p0:#8f8bff; --p1:#ad84ff; --p2:#cf7cf7; --p3:#f077d3; --p4:#ff7ba6; --p5:#ff8d72; --p6:#ffb347;
+}}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#1a1840; --well:#292658; --ink:#f1f0ff; --soft:#b3b0dc; --btn:#f1f0ff; --btn-ink:#1a1840;
+  --p0:#8f8bff; --p1:#ad84ff; --p2:#cf7cf7; --p3:#f077d3; --p4:#ff7ba6; --p5:#ff8d72; --p6:#ffb347;
+}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%;margin:0}
+html{background:var(--bg)}
+body{background:var(--bg);color:var(--ink);font-family:"Red Hat Display",ui-rounded,system-ui,sans-serif;font-weight:500;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+:focus-visible{outline:3px solid var(--p3);outline-offset:2px}
+main{max-width:520px;min-height:100%;margin:0 auto;padding:12px 14px 14px;display:flex;flex-direction:column;gap:12px}
+h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pitch{display:flex;align-items:baseline;gap:10px}
+#note{font-size:46px;font-weight:800;line-height:1;letter-spacing:-.02em}
+#freq{font-size:18px;color:var(--soft)}
+#play{min-width:104px;height:52px;border-radius:26px;background:var(--btn);color:var(--btn-ink);font-weight:700;font-size:18px}
+
+canvas{display:block;width:100%;height:92px}
+
+.bars{flex:1 1 auto;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;min-height:270px}
+.col{display:flex;flex-direction:column;align-items:center;min-width:0;transition:opacity .15s}
+.col.quiet{opacity:.35}
+.solo{width:100%;height:36px;border-radius:8px;font-weight:700;font-size:14px;color:var(--c)}
+.solo[aria-pressed=true]{background:var(--c);color:var(--bg)}
+.track{position:relative;flex:1;width:100%;margin:4px 0 6px;background:var(--well);border-radius:4px;touch-action:none;cursor:ns-resize;-webkit-user-select:none;user-select:none}
+.track svg{position:absolute;inset:11px 4px;width:calc(100% - 8px);height:calc(100% - 22px);overflow:visible;pointer-events:none}
+.track path{fill:var(--c);opacity:.38;transform-box:view-box;transform-origin:50% 50%}
+.knob{position:absolute;left:0;right:0;height:22px;margin-bottom:0;border-radius:4px;background:var(--c);pointer-events:none}
+.knob::after{content:"";position:absolute;left:25%;right:25%;top:10px;height:2px;background:var(--bg)}
+.n{font-weight:700;font-size:16px;line-height:1.2}
+.c,.h{font-size:12px;line-height:1.3;color:var(--soft);white-space:nowrap}
+
+#info{margin:0;min-height:4.05em;font-size:15px;line-height:1.35;color:var(--soft);text-wrap:pretty}
+.presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.presets button{height:44px;border-radius:8px;background:var(--well);font-weight:700;font-size:14px}
+
+.tune{display:flex;align-items:center;gap:8px}
+.step{flex:none;width:44px;height:44px;border-radius:8px;background:var(--well);font-size:22px;font-weight:700}
+input[type=range]{flex:1;min-width:0;height:44px;margin:0;background:none;-webkit-appearance:none;appearance:none;touch-action:none}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:4px;background:var(--well)}
+input[type=range]::-moz-range-track{height:8px;border-radius:4px;background:var(--well)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;margin-top:-11px;border-radius:50%;background:var(--p0);border:0}
+input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;background:var(--p0);border:0}
+.octs{display:flex;justify-content:space-between;margin:-6px 45px 0}
+.octs button{width:44px;height:36px;font-size:14px;font-weight:700;color:var(--soft)}
+.octs button[aria-pressed=true]{color:var(--p0)}
+.glide{display:flex;align-items:center;gap:10px;min-height:36px;font-size:15px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px}
+#scale{flex:none;min-width:112px;height:44px;padding:0 14px;border-radius:8px;background:var(--well);font-weight:700;font-size:15px}
+.glide input{width:22px;height:22px;margin:0;accent-color:var(--p0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Harmonics Explorer</h1>
+  <div class="top">
+    <div class="pitch" aria-live="polite"><span id="note"></span><span id="freq"></span></div>
+    <button id="play" type="button">Play</button>
+  </div>
+  <canvas id="wave" role="img" aria-label="Two cycles of the combined waveform, with each harmonic drawn behind it"></canvas>
+  <section class="bars" id="bars" aria-label="Harmonic levels"></section>
+  <p id="info" aria-live="polite"></p>
+  <div class="presets" id="presets" aria-label="Starting points"></div>
+  <section aria-label="Fundamental pitch">
+    <div class="tune">
+      <button class="step" id="down" type="button" aria-label="Down a semitone">−</button>
+      <input id="pitch" type="range" min="-2400" max="2400" step="100" value="0" aria-label="Fundamental pitch">
+      <button class="step" id="up" type="button" aria-label="Up a semitone">+</button>
+    </div>
+    <div class="octs" id="octs"></div>
+    <div class="row">
+      <label class="glide"><input type="checkbox" id="glide">Glide between notes</label>
+      <button id="scale" type="button">Play scale</button>
+    </div>
+  </section>
+</main>
+<script>
+(function(){
+  var BASE=220, N=7, NAMES=['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'];
+  var LABEL=['Fund.','1st','2nd','3rd','4th','5th','6th'];
+  var INTERVAL=['','one octave','an octave and a fifth','two octaves','two octaves and a major third','two octaves and a fifth','two octaves and a flat seventh'];
+  var PRESETS={
+    'Pure':[1,0,0,0,0,0,0],
+    'Bright':[1,1/2,1/3,1/4,1/5,1/6,1/7],
+    'Hollow':[1,0,1/3,0,1/5,0,1/7],
+    'All equal':[.5,.5,.5,.5,.5,.5,.5]
+  };
+  var PRESET_INFO={
+    'Pure':'Only the fundamental: a plain sine wave with no overtones.',
+    'Bright':'Each harmonic is weaker than the last, as in a sawtooth wave. Strings and brass are rich in this way.',
+    'Hollow':'Only the odd harmonics, as in a square wave. A clarinet’s low notes lean this way.',
+    'All equal':'Every harmonic at the same strength, giving a buzzy, pulse-like tone.'
+  };
+  var $=function(id){return document.getElementById(id)};
+  // Slider position v (0–1); loudness follows v squared so the travel feels even.
+  var v=PRESETS.Bright.map(Math.sqrt), cents=0, solo=-1, playing=false, cols=[];
+
+  var shift=0; // Cents above the chosen fundamental while the scale plays.
+  function f0(){return BASE*Math.pow(2,(cents+shift)/1200)}
+  function amp(i){return solo<0?v[i]*v[i]:(i===solo?.6:0)}
+  function noteOf(f){
+    var m=69+12*Math.log2(f/440), r=Math.round(m), c=Math.round((m-r)*100);
+    return {name:NAMES[((r%12)+12)%12]+(Math.floor(r/12)-1),cents:c};
+  }
+  function centText(c){return c===0?'in tune':(c>0?'+':'−')+Math.abs(c)+'¢'}
+  function hz(f){return f<100?f.toFixed(1):Math.round(f).toString()}
+
+  /* Sound */
+  var ctx,master,osc=[],gain=[],stopTimer,checkTimer,silent;
+  // iOS mutes generated sound when the silent switch is on, but not media playback.
+  // Looping a silent clip alongside the tone moves the page into the media category.
+  function silentClip(){
+    var n=4000,s='RIFF'+u32(36+n)+'WAVEfmt '+u32(16)+'\x01\x00\x01\x00'+u32(8000)+u32(8000)+'\x01\x00\x08\x00data'+u32(n)+new Array(n+1).join('\x80');
+    function u32(x){return String.fromCharCode(x&255,x>>8&255,x>>16&255,x>>24&255)}
+    var a=new Audio('data:audio/wav;base64,'+btoa(s));
+    a.loop=true;a.setAttribute('playsinline','');return a;
+  }
+  function startSilent(){
+    try{
+      if(!silent)silent=silentClip();
+      var p=silent.play();if(p)p.catch(function(){});
+    }catch(e){}
+  }
+  function check(){
+    if(!playing||!ctx||ctx.state==='running')return;
+    var old=ctx;ctx=null;try{old.close()}catch(e){}
+    playing=false;endScale();if(silent)silent.pause();$('play').textContent='Play';
+    $('info').textContent='The phone blocked the sound. Tap Play again. If that fails, open this page in Safari.';
+  }
+  function build(){
+    // Lets iPhones play even with the silent switch on, where supported.
+    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+    ctx=new (window.AudioContext||window.webkitAudioContext)();
+    master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
+    var t=ctx.currentTime+.03;
+    for(var i=0;i<N;i++){
+      osc[i]=ctx.createOscillator();gain[i]=ctx.createGain();
+      osc[i].frequency.value=f0()*(i+1);gain[i].gain.value=amp(i);
+      osc[i].connect(gain[i]);gain[i].connect(master);osc[i].start(t);
+    }
+  }
+  function sound(){
+    if(!ctx)return;
+    var t=ctx.currentTime,sum=0;
+    for(var i=0;i<N;i++){
+      sum+=amp(i);
+      if(playing)osc[i].frequency.setTargetAtTime(f0()*(i+1),t,.012);
+      gain[i].gain.setTargetAtTime(amp(i),t,.015);
+    }
+    // Keep the total under full scale so it never distorts.
+    master.gain.setTargetAtTime(playing?Math.min(.4,.92/Math.max(sum,.01)):0,t,.025);
+  }
+  function setPlaying(on){
+    playing=on;clearTimeout(stopTimer);clearTimeout(checkTimer);
+    if(on){
+      startSilent();checkTimer=setTimeout(check,1200);
+      try{if(!ctx)build();if(ctx.state!=='running')ctx.resume()}
+      catch(e){playing=false;$('info').textContent='This browser can’t play generated sound. Open the page in Safari.'}
+    }else if(ctx){if(silent)silent.pause();stopTimer=setTimeout(function(){if(!playing)ctx.suspend()},300)}
+    if(!playing)endScale();
+    sound();
+    $('play').textContent=playing?'Stop':'Play';
+  }
+
+  /* Major scale, up and down one octave, two notes a second */
+  var SCALE=[0,2,4,5,7,9,11,12,11,9,7,5,4,2,0], NOTE_MS=500, scaleOn=false, scaleTimer, stopAfter;
+  function endScale(){
+    if(!scaleOn)return;
+    clearTimeout(scaleTimer);scaleOn=false;shift=0;
+    $('scale').textContent='Play scale';render();
+  }
+  function finishScale(){if(stopAfter)setPlaying(false);else endScale()}
+  function startScale(){
+    stopAfter=!playing;scaleOn=true;shift=0;
+    $('scale').textContent='Stop scale';
+    if(!playing)setPlaying(true);
+    if(!playing){endScale();return}
+    var k=0,t0=0;
+    (function step(){
+      if(!scaleOn)return;
+      // Wait for the sound to start so the first note gets its full length.
+      if(!t0&&(!ctx||ctx.state!=='running')){scaleTimer=setTimeout(step,20);return}
+      if(!t0)t0=performance.now();
+      if(k===SCALE.length){finishScale();return}
+      shift=SCALE[k]*100;render();k++;
+      // Aim at fixed times so small delays never add up.
+      scaleTimer=setTimeout(step,Math.max(0,t0+k*NOTE_MS-performance.now()));
+    })();
+  }
+  $('scale').onclick=function(){if(scaleOn)finishScale();else startScale()};
+  $('play').onclick=function(){setPlaying(!playing)};
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden&&scaleOn)finishScale();
+    if(!document.hidden&&playing&&ctx){startSilent();if(ctx.state!=='running')ctx.resume()}
+  });
+
+  /* Sliders: each holds the shape a string makes at that harmonic */
+  function stringPath(n){
+    var a='',b='',S=140;
+    for(var k=0;k<=S;k++){
+      var y=k/S*100,x=48*Math.abs(Math.sin(Math.PI*n*k/S));
+      a+=(k?'L':'M')+(50-x).toFixed(1)+' '+y.toFixed(1);
+      b='L'+(50+x).toFixed(1)+' '+y.toFixed(1)+b;
+    }
+    return a+b+'Z';
+  }
+  function describe(i){
+    var f=f0()*(i+1);
+    $('info').textContent=i===0
+      ?'The fundamental, '+hz(f)+' Hz. Lower it all the way with the overtones up: you may still hear its pitch.'
+      :LABEL[i]+' overtone, '+hz(f)+' Hz: '+(i+1)+' times the fundamental, '+INTERVAL[i]+' above it.';
+  }
+  LABEL.forEach(function(l,i){
+    var name=i?l+' overtone':'Fundamental';
+    var d=document.createElement('div');d.className='col';d.style.setProperty('--c','var(--p'+i+')');
+    d.innerHTML='<button class="solo" type="button" aria-pressed="false" aria-label="Hear only: '+name+'">'+l+'</button>'+
+      '<div class="track" role="slider" tabindex="0" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-label="'+name+' level">'+
+      '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="'+stringPath(i+1)+'"/></svg><div class="knob"></div></div>'+
+      '<div class="n"></div><div class="c"></div><div class="h"></div>';
+    $('bars').appendChild(d);
+    var q=function(s){return d.querySelector(s)};
+    var c={el:d,solo:q('.solo'),track:q('.track'),path:q('path'),knob:q('.knob'),n:q('.n'),c:q('.c'),h:q('.h')};
+    cols.push(c);
+    function set(x){v[i]=Math.max(0,Math.min(1,x));if(solo!==i)solo=-1;render()}
+    var grab=0,active=false;
+    function pos(e){var r=c.track.getBoundingClientRect();return 1-(e.clientY-r.top-11)/(r.height-22)}
+    c.track.addEventListener('pointerdown',function(e){
+      e.preventDefault();c.track.setPointerCapture(e.pointerId);active=true;
+      if(solo>=0)solo=-1;
+      var p=pos(e),h=c.track.clientHeight-22;
+      // Grabbing the handle keeps it under the finger; tapping elsewhere jumps to that level.
+      grab=Math.abs(p-v[i])*h<20?v[i]-p:0;
+      set(p+grab);describe(i);
+    });
+    c.track.addEventListener('pointermove',function(e){if(active)set(pos(e)+grab)});
+    ['pointerup','pointercancel','lostpointercapture'].forEach(function(t){c.track.addEventListener(t,function(){active=false})});
+    c.track.addEventListener('keydown',function(e){
+      var k={ArrowUp:.05,ArrowRight:.05,ArrowDown:-.05,ArrowLeft:-.05,PageUp:.2,PageDown:-.2}[e.key];
+      if(k){set(v[i]+k)}else if(e.key==='Home'){set(0)}else if(e.key==='End'){set(1)}else return;
+      e.preventDefault();describe(i);
+    });
+    c.solo.onclick=function(){
+      solo=solo===i?-1:i;
+      if(solo===i&&!playing)setPlaying(true);
+      describe(i);render();
+    };
+  });
+
+  Object.keys(PRESETS).forEach(function(k){
+    var b=document.createElement('button');b.type='button';b.textContent=k;
+    b.onclick=function(){v=PRESETS[k].map(Math.sqrt);solo=-1;$('info').textContent=PRESET_INFO[k];render()};
+    $('presets').appendChild(b);
+  });
+
+  /* Pitch */
+  function setPitch(c){cents=Math.max(-2400,Math.min(2400,c));$('pitch').value=cents;render()}
+  $('pitch').oninput=function(){cents=+this.value;render()};
+  $('down').onclick=function(){setPitch(Math.ceil(cents/100)*100-100)};
+  $('up').onclick=function(){setPitch(Math.floor(cents/100)*100+100)};
+  $('glide').onchange=function(){
+    $('pitch').step=this.checked?1:100;
+    if(!this.checked)setPitch(Math.round(cents/100)*100);
+  };
+  [-2400,-1200,0,1200,2400].forEach(function(c){
+    var b=document.createElement('button');b.type='button';b.dataset.c=c;
+    b.textContent=noteOf(BASE*Math.pow(2,c/1200)).name;b.onclick=function(){setPitch(c)};
+    $('octs').appendChild(b);
+  });
+
+  /* Waveform */
+  var cv=$('wave'),g=cv.getContext('2d');
+  function draw(){
+    var w=cv.clientWidth,h=cv.clientHeight,d=window.devicePixelRatio||1;
+    if(!w)return;
+    if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
+    g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
+    var css=getComputedStyle(document.documentElement),a=[],i,x,y,peak=1,pts=[];
+    for(i=0;i<N;i++)a[i]=amp(i);
+    for(x=0;x<=w;x++){
+      for(y=0,i=0;i<N;i++)y+=a[i]*Math.sin(4*Math.PI*(i+1)*x/w);
+      pts.push(y);peak=Math.max(peak,Math.abs(y));
+    }
+    var s=(h/2-3)/peak;g.lineJoin='round';
+    for(i=0;i<N;i++){
+      if(a[i]<.004)continue;
+      g.beginPath();
+      for(x=0;x<=w;x++)g.lineTo(x,h/2-s*a[i]*Math.sin(4*Math.PI*(i+1)*x/w));
+      g.strokeStyle=css.getPropertyValue('--p'+i);g.globalAlpha=.55;g.lineWidth=1.25;g.stroke();
+    }
+    g.globalAlpha=1;g.beginPath();
+    for(x=0;x<pts.length;x++)g.lineTo(x,h/2-s*pts[x]);
+    g.strokeStyle=css.getPropertyValue('--ink');g.lineWidth=3;g.stroke();
+  }
+
+  function render(){
+    var f=f0(),n=noteOf(f);
+    $('note').textContent=n.name;
+    $('freq').textContent=f.toFixed(1)+' Hz'+(n.cents?' '+centText(n.cents):'');
+    $('pitch').setAttribute('aria-valuetext',n.name+', '+f.toFixed(1)+' hertz');
+    cols.forEach(function(c,i){
+      var p=noteOf(f*(i+1)),pc=Math.round(v[i]*100);
+      c.n.textContent=p.name;c.c.textContent=centText(p.cents);c.h.textContent=hz(f*(i+1));
+      c.knob.style.bottom='calc((100% - 22px) * '+v[i]+')';
+      c.path.style.transform='scaleX('+v[i]+')';
+      c.track.setAttribute('aria-valuenow',pc);
+      c.solo.setAttribute('aria-pressed',solo===i);
+      c.el.classList.toggle('quiet',solo>=0&&solo!==i);
+    });
+    [].forEach.call($('octs').children,function(b){b.setAttribute('aria-pressed',+b.dataset.c===cents)});
+    draw();sound();
+  }
+  $('info').textContent='Drag a bar to set how strong that harmonic is. Tap its name to hear it alone.';
+  render();
+  addEventListener('resize',draw);
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+  new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+})();
+</script>
+</body>
+</html>
