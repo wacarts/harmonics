@@ -127,7 +127,18 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
   function amp(i){return solo<0?v[i]*v[i]:(i===solo?.6:0)}
   function noteOf(f){
     var m=69+12*Math.log2(f/440), r=Math.round(m), c=Math.round((m-r)*100);
-    return {name:NAMES[((r%12)+12)%12]+(Math.floor(r/12)-1),cents:c};
+    return {name:scaleOn?keyName(r):NAMES[((r%12)+12)%12]+(Math.floor(r/12)-1),cents:c};
+  }
+  // While the scale plays, spell MIDI note r in the major key of the starting note.
+  // Each scale step takes the next letter; overtones are lettered by their interval above that step.
+  var LETTERS='CDEFGAB', NATURAL=[0,2,4,5,7,9,11], STEPS=[0,1,1,2,2,3,3,4,5,5,6,6]; // Semitones to letter steps
+  function keyName(r){
+    var start=Math.round(69+12*Math.log2(BASE/440)+cents/100), up=shift/100;
+    var above=(((r-start-up)%12)+12)%12;
+    var l=(LETTERS.indexOf(NAMES[start%12][0])+STEPS[up%12]+STEPS[above])%7;
+    var acc=(r-NATURAL[l]+18)%12-6; // Sharps (+) or flats (−) needed on that letter
+    // The octave number goes with the letter, so B♯3 is the same key as C4.
+    return LETTERS[l]+(acc<0?'♭':'♯').repeat(Math.abs(acc))+((r-acc-NATURAL[l])/12-1);
   }
   function centText(c){return c===0?'in tune':(c>0?'+':'−')+Math.abs(c)+'¢'}
   function hz(f){return f<100?f.toFixed(1):Math.round(f).toString()}
