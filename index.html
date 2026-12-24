@@ -107,24 +107,26 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
   var LABEL=['Fund.','1st','2nd','3rd','4th','5th','6th'];
   var INTERVAL=['','one octave','an octave and a fifth','two octaves','two octaves and a major third','two octaves and a fifth','two octaves and a flat seventh'];
   var PRESETS={
-    'Pure':[1,0,0,0,0,0,0],
-    'Bright':[1,1/2,1/3,1/4,1/5,1/6,1/7],
-    'Hollow':[1,0,1/3,0,1/5,0,1/7],
-    'All equal':[.5,.5,.5,.5,.5,.5,.5]
+    'Sine':[1,0,0,0,0,0,0],
+    'Triangle':[1,0,1/9,0,1/25,0,1/49],
+    'Sawtooth':[1,1/2,1/3,1/4,1/5,1/6,1/7],
+    'Square':[1,0,1/3,0,1/5,0,1/7]
   };
   var PRESET_INFO={
-    'Pure':'Only the fundamental: a plain sine wave with no overtones.',
-    'Bright':'Each harmonic is weaker than the last, as in a sawtooth wave. Strings and brass are rich in this way.',
-    'Hollow':'Only the odd harmonics, as in a square wave. A clarinet’s low notes lean this way.',
-    'All equal':'Every harmonic at the same strength, giving a buzzy, pulse-like tone.'
+    'Sine':'Only the fundamental: a pure tone with no overtones.',
+    'Triangle':'Only the odd harmonics, fading quickly. Soft and mellow, a little brighter than a sine wave.',
+    'Sawtooth':'Every harmonic, each weaker than the last. Bright and buzzy; strings and brass are rich in this way.',
+    'Square':'Only the odd harmonics, fading slowly. Hollow; a clarinet’s low notes lean this way.'
   };
   var $=function(id){return document.getElementById(id)};
   // Slider position v (0–1); loudness follows v squared so the travel feels even.
-  var v=PRESETS.Bright.map(Math.sqrt), cents=0, solo=-1, playing=false, cols=[];
+  var v=PRESETS.Sawtooth.map(Math.sqrt), flip=false, cents=0, solo=-1, playing=false, cols=[];
 
   var shift=0; // Cents above the chosen fundamental while the scale plays.
   function f0(){return BASE*Math.pow(2,(cents+shift)/1200)}
   function amp(i){return solo<0?v[i]*v[i]:(i===solo?.6:0)}
+  // A triangle wave needs harmonics 3 and 7 upside down to draw its straight sides. It sounds the same either way.
+  function wave(i){return flip&&i%4===2?-amp(i):amp(i)}
   function noteOf(f){
     var m=69+12*Math.log2(f/440), r=Math.round(m), c=Math.round((m-r)*100);
     return {name:scaleOn?keyName(r):NAMES[((r%12)+12)%12]+(Math.floor(r/12)-1),cents:c};
@@ -173,7 +175,7 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
     var t=ctx.currentTime+.03;
     for(var i=0;i<N;i++){
       osc[i]=ctx.createOscillator();gain[i]=ctx.createGain();
-      osc[i].frequency.value=f0()*(i+1);gain[i].gain.value=amp(i);
+      osc[i].frequency.value=f0()*(i+1);gain[i].gain.value=wave(i);
       osc[i].connect(gain[i]);gain[i].connect(master);osc[i].start(t);
     }
   }
@@ -183,7 +185,7 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
     for(var i=0;i<N;i++){
       sum+=amp(i);
       if(playing)osc[i].frequency.setTargetAtTime(f0()*(i+1),t,.012);
-      gain[i].gain.setTargetAtTime(amp(i),t,.015);
+      gain[i].gain.setTargetAtTime(wave(i),t,.015);
     }
     // Keep the total under full scale so it never distorts.
     master.gain.setTargetAtTime(playing?Math.min(.4,.92/Math.max(sum,.01)):0,t,.025);
@@ -286,7 +288,7 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
 
   Object.keys(PRESETS).forEach(function(k){
     var b=document.createElement('button');b.type='button';b.textContent=k;
-    b.onclick=function(){v=PRESETS[k].map(Math.sqrt);solo=-1;$('info').textContent=PRESET_INFO[k];render()};
+    b.onclick=function(){v=PRESETS[k].map(Math.sqrt);flip=k==='Triangle';solo=-1;$('info').textContent=PRESET_INFO[k];render()};
     $('presets').appendChild(b);
   });
 
@@ -313,14 +315,14 @@ input[type=range]::-moz-range-thumb{width:30px;height:30px;border-radius:50%;bac
     if(cv.width!==Math.round(w*d)||cv.height!==Math.round(h*d)){cv.width=Math.round(w*d);cv.height=Math.round(h*d)}
     g.setTransform(d,0,0,d,0,0);g.clearRect(0,0,w,h);
     var css=getComputedStyle(document.documentElement),a=[],i,x,y,peak=1,pts=[];
-    for(i=0;i<N;i++)a[i]=amp(i);
+    for(i=0;i<N;i++)a[i]=wave(i);
     for(x=0;x<=w;x++){
       for(y=0,i=0;i<N;i++)y+=a[i]*Math.sin(4*Math.PI*(i+1)*x/w);
       pts.push(y);peak=Math.max(peak,Math.abs(y));
     }
     var s=(h/2-3)/peak;g.lineJoin='round';
     for(i=0;i<N;i++){
-      if(a[i]<.004)continue;
+      if(Math.abs(a[i])<.004)continue;
       g.beginPath();
       for(x=0;x<=w;x++)g.lineTo(x,h/2-s*a[i]*Math.sin(4*Math.PI*(i+1)*x/w));
       g.strokeStyle=css.getPropertyValue('--p'+i);g.globalAlpha=.55;g.lineWidth=1.25;g.stroke();
